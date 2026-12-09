@@ -1,5 +1,10 @@
-# Vietnam Auto Battler – Decision Layer Stub
+# Vietnam Auto
 
-Godot 4.2+ prototype with soldier silhouettes, trackable bullets, math-first resolution, and decision layer (mulling → loose security + enemy reaction).
+Godot 4 vertical slice skeleton.
 
-Open project.godot → Play → Start Fight.
+- Continuous space placeholder map with water
+- Basic units (blue team / red enemies)
+- Decision layer skeleton with detection
+- Log UI for pre-plan / AAR
+
+Open in Godot 4.2+ and run.
