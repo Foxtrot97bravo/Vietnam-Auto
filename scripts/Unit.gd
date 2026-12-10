@@ -40,9 +40,9 @@ func _update_visual():
 	else:
 		mesh.visible = true
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.45, 0.85) if team == "blue" else Color(0.75, 0.28, 0.22)
+	mat.albedo_color = Color(0.3, 0.6, 1.0) if team == "blue" else Color(1.0, 0.35, 0.3)
 	if hp < 50.0:
-		mat.albedo_color = mat.albedo_color.darkened(0.45)
+		mat.albedo_color = mat.albedo_color.darkened(0.3)
 	mesh.material_override = mat
 
 func is_alive() -> bool:

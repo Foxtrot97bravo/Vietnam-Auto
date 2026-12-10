@@ -12,40 +12,54 @@ func _ready():
 	_add_log("3D slice stable. Fight active.")
 
 func _setup_environment():
+	var light = DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-45, 30, 0)
+	light.light_energy = 1.4
+	light.shadow_enabled = true
+	add_child(light)
+	var ambient = WorldEnvironment.new()
+	var env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.4, 0.45, 0.5)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.6, 0.6, 0.65)
+	env.ambient_light_energy = 0.8
+	ambient.environment = env
+	add_child(ambient)
 	var ground = MeshInstance3D.new()
 	var plane = PlaneMesh.new()
-	plane.size = Vector2(100, 100)
+	plane.size = Vector2(120, 120)
 	ground.mesh = plane
 	var gmat = StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.13, 0.22, 0.09)
+	gmat.albedo_color = Color(0.25, 0.35, 0.15)
 	ground.material_override = gmat
 	add_child(ground)
 	var water = MeshInstance3D.new()
 	var wmesh = PlaneMesh.new()
-	wmesh.size = Vector2(40, 25)
+	wmesh.size = Vector2(50, 30)
 	water.mesh = wmesh
 	var wmat = StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.1, 0.38, 0.55, 0.65)
+	wmat.albedo_color = Color(0.15, 0.45, 0.7, 0.8)
 	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.material_override = wmat
-	water.position = Vector3(15, 0.05, 20)
+	water.position = Vector3(20, 0.1, 25)
 	add_child(water)
 	var building = MeshInstance3D.new()
 	var box = BoxMesh.new()
-	box.size = Vector3(5, 3.5, 6)
+	box.size = Vector3(6, 4, 7)
 	building.mesh = box
 	var bmat = StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.38, 0.3, 0.2)
+	bmat.albedo_color = Color(0.5, 0.4, 0.25)
 	building.material_override = bmat
-	building.position = Vector3(10, 1.75, -8)
+	building.position = Vector3(12, 2, -10)
 	add_child(building)
 
 func _setup_camera():
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 30, 25)
-	camera.rotation_degrees = Vector3(-48, 0, 0)
-	add_child(camera)
+	camera.position = Vector3(0, 35, 30)
+	camera.rotation_degrees = Vector3(-42, 0, 0)
 	camera.current = true
+	add_child(camera)
 
 func _setup_units():
 	_create_unit("TL", Vector3(-12, 1, 0), "blue", "TL")
@@ -67,14 +81,14 @@ func _create_unit(n: String, pos: Vector3, team: String, role: String):
 	var mesh_inst = MeshInstance3D.new()
 	mesh_inst.name = "MeshInstance3D"
 	var cap = CapsuleMesh.new()
-	cap.radius = 0.45
-	cap.height = 1.9
+	cap.radius = 0.7
+	cap.height = 2.4
 	mesh_inst.mesh = cap
 	body.add_child(mesh_inst)
 	var colshape = CollisionShape3D.new()
 	var shape = CapsuleShape3D.new()
-	shape.radius = 0.45
-	shape.height = 1.9
+	shape.radius = 0.7
+	shape.height = 2.4
 	colshape.shape = shape
 	body.add_child(colshape)
 	add_child(body)
