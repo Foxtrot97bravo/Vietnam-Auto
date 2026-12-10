@@ -67,9 +67,9 @@ func _setup_units():
 	_create_unit("Medic", Vector3(-14, 1, 2), "blue", "medic")
 	_create_unit("A1", Vector3(-8, 1, -3), "blue", "assaulter")
 	_create_unit("A2", Vector3(-11, 1, -2), "blue", "assaulter")
-	_create_unit("Rifle", Vector3(18, 1, -4), "red", "soldier")
-	_create_unit("Gunner", Vector3(15, 1, 0), "red", "gunner")
-	_create_unit("Rifle2", Vector3(20, 1, 3), "red", "soldier")
+	_create_unit("Rifle", Vector3(8, 1, -2), "red", "soldier")
+	_create_unit("Gunner", Vector3(6, 1, 1), "red", "gunner")
+	_create_unit("Rifle2", Vector3(10, 1, 2), "red", "soldier")
 
 func _create_unit(n: String, pos: Vector3, team: String, role: String):
 	var body = CharacterBody3D.new()
@@ -112,9 +112,11 @@ func _process(delta):
 	for unit in units:
 		if not is_instance_valid(unit) or not unit.is_alive():
 			continue
+		if unit.team == "blue" and unit.state == "idle":
+			unit.set_move_target(Vector3(10, 1, 0))
 		if unit.team == "red":
 			for ally in units:
-				if ally.team == "blue" and ally.is_alive() and ally.global_position.distance_to(unit.global_position) < 16.0:
+				if ally.team == "blue" and ally.is_alive() and ally.global_position.distance_to(unit.global_position) < 25.0:
 					if not unit.detected:
 						unit.detected = true
 						unit._update_visual()
@@ -124,12 +126,15 @@ func _process(delta):
 			var target = _find_target(unit)
 			if target:
 				var dist = unit.global_position.distance_to(target.global_position)
-				if dist < 22.0:
+				if dist < 28.0:
 					unit.shoot(target)
 					target.take_damage(32.0)
 					_add_log("%s hit %s" % [unit.unit_name, target.unit_name])
 				else:
 					unit.set_move_target(target.global_position)
+			else:
+				if unit.global_position.distance_to(Vector3(15, 1, 0)) > 5:
+					unit.set_move_target(Vector3(15, 1, 0))
 
 func _find_target(from: Unit) -> Unit:
 	var best: Unit = null
