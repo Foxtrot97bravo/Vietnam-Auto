@@ -1,148 +1,143 @@
 extends Node3D
 
 var units: Array[Unit] = []
-var decision: DecisionLayer
-var preplan: PrePlan
-var mission_state: MissionState
-var aar: AAR
-var log_label: RichTextLabel
 var camera: Camera3D
-var charge_timer: float = 8.0
+var charge: MeshInstance3D
+var charge_time: float = 6.0
+var charge_pos: Vector3 = Vector3(12, 0.5, 8)
 
 func _ready():
-	mission_state = MissionState.new()
-	add_child(mission_state)
-	preplan = PrePlan.new()
-	add_child(preplan)
-	preplan.log_line.connect(_add_log)
-	decision = DecisionLayer.new()
-	add_child(decision)
-	decision.log_message.connect(_add_log)
-	_setup_environment()
-	_setup_camera()
-	_setup_units()
-	_setup_ui()
-	decision.setup(units.filter(func(u): return u.team == "blue"), units.filter(func(u): return u.team == "red"))
-	preplan.propose("Watch ridge then charge cache", true)
-	preplan.propose("Prioritize gunners", false)
-	preplan.lock_plan()
-	_add_log("Pre-plan done. Mission live.")
+	_make_world()
+	_make_camera()
+	_make_units()
+	_make_charge()
 
-func _setup_environment():
+func _make_world():
 	var light = DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-50, 40, 0)
-	light.light_energy = 1.6
+	light.rotation_degrees = Vector3(-55, 35, 0)
+	light.light_energy = 1.8
 	add_child(light)
-	var env_node = WorldEnvironment.new()
-	var env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.45, 0.5, 0.55)
-	env.ambient_light_energy = 0.9
-	env_node.environment = env
-	add_child(env_node)
 	var ground = MeshInstance3D.new()
-	var p = PlaneMesh.new()
-	p.size = Vector2(140, 140)
-	ground.mesh = p
+	var pm = PlaneMesh.new()
+	pm.size = Vector2(160, 160)
+	ground.mesh = pm
 	var gm = StandardMaterial3D.new()
-	gm.albedo_color = Color(0.28, 0.38, 0.18)
+	gm.albedo_color = Color(0.3, 0.4, 0.2)
 	ground.material_override = gm
 	add_child(ground)
 	var water = MeshInstance3D.new()
 	var wm = PlaneMesh.new()
-	wm.size = Vector2(55, 35)
+	wm.size = Vector2(60, 40)
 	water.mesh = wm
 	var wmat = StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.2, 0.5, 0.75, 0.75)
+	wmat.albedo_color = Color(0.15, 0.45, 0.75, 0.7)
 	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.material_override = wmat
-	water.position = Vector3(25, 0.1, 30)
+	water.position = Vector3(30, 0.2, 35)
 	add_child(water)
-	var bld = MeshInstance3D.new()
+	var house = MeshInstance3D.new()
 	var box = BoxMesh.new()
-	box.size = Vector3(7, 4.5, 8)
-	bld.mesh = box
-	var bm = StandardMaterial3D.new()
-	bm.albedo_color = Color(0.55, 0.42, 0.28)
-	bld.material_override = bm
-	bld.position = Vector3(15, 2.2, -12)
-	add_child(bld)
+	box.size = Vector3(8, 5, 9)
+	house.mesh = box
+	var hm = StandardMaterial3D.new()
+	hm.albedo_color = Color(0.6, 0.45, 0.3)
+	house.material_override = hm
+	house.position = Vector3(18, 2.5, -15)
+	add_child(house)
 
-func _setup_camera():
+func _make_camera():
 	camera = Camera3D.new()
-	camera.position = Vector3(5, 40, 35)
-	camera.rotation_degrees = Vector3(-40, 0, 0)
+	camera.position = Vector3(0, 45, 40)
+	camera.rotation_degrees = Vector3(-38, 0, 0)
 	camera.current = true
 	add_child(camera)
 
-func _setup_units():
-	_create_unit("TL", Vector3(-15, 1.2, 0), "blue", "TL")
-	_create_unit("ATL", Vector3(-12, 1.2, 4), "blue", "ATL")
-	_create_unit("Medic", Vector3(-18, 1.2, 2), "blue", "medic")
-	_create_unit("A1", Vector3(-10, 1.2, -4), "blue", "assaulter")
-	_create_unit("A2", Vector3(-14, 1.2, -3), "blue", "assaulter")
-	_create_unit("Rifle", Vector3(5, 1.2, -3), "red", "soldier")
-	_create_unit("Gunner", Vector3(3, 1.2, 1), "red", "gunner")
-	_create_unit("Rifle2", Vector3(8, 1.2, 2), "red", "soldier")
+func _make_units():
+	_unit("TL", Vector3(-20, 1.5, -5), "blue", "TL")
+	_unit("ATL", Vector3(-16, 1.5, 0), "blue", "ATL")
+	_unit("Med", Vector3(-22, 1.5, 2), "blue", "medic")
+	_unit("A1", Vector3(-14, 1.5, -8), "blue", "assaulter")
+	_unit("A2", Vector3(-18, 1.5, -10), "blue", "assaulter")
+	_unit("R1", Vector3(8, 1.5, -6), "red", "soldier")
+	_unit("Gun", Vector3(5, 1.5, -2), "red", "gunner")
+	_unit("R2", Vector3(12, 1.5, 1), "red", "soldier")
 
-func _create_unit(n: String, pos: Vector3, team: String, role: String):
-	var body = CharacterBody3D.new()
-	body.set_script(load("res://scripts/Unit.gd"))
-	body.unit_name = n
-	body.team = team
-	body.role = role
-	body.position = pos
-	var mi = MeshInstance3D.new()
-	mi.name = "MeshInstance3D"
-	var cap = CapsuleMesh.new()
-	cap.radius = 0.8
-	cap.height = 2.6
-	mi.mesh = cap
-	body.add_child(mi)
+func _unit(n: String, p: Vector3, t: String, r: String):
+	var b = CharacterBody3D.new()
+	b.set_script(load("res://scripts/Unit.gd"))
+	b.unit_name = n
+	b.team = t
+	b.role = r
+	b.position = p
+	var m = MeshInstance3D.new()
+	m.name = "MeshInstance3D"
+	var c = CapsuleMesh.new()
+	c.radius = 0.9
+	c.height = 2.8
+	m.mesh = c
+	b.add_child(m)
 	var cs = CollisionShape3D.new()
-	var sh = CapsuleShape3D.new()
-	sh.radius = 0.8
-	sh.height = 2.6
-	cs.shape = sh
-	body.add_child(cs)
-	add_child(body)
-	units.append(body)
+	var s = CapsuleShape3D.new()
+	s.radius = 0.9
+	s.height = 2.8
+	cs.shape = s
+	b.add_child(cs)
+	add_child(b)
+	units.append(b)
 
-func _setup_ui():
-	var canvas = CanvasLayer.new()
-	add_child(canvas)
-	log_label = RichTextLabel.new()
-	log_label.position = Vector2(15, 480)
-	log_label.size = Vector2(700, 220)
-	log_label.bbcode_enabled = true
-	log_label.scroll_following = true
-	canvas.add_child(log_label)
-	aar = AAR.new()
-	aar.position = Vector2(750, 80)
-	canvas.add_child(aar)
-	aar.thumbs_up.connect(func(d): _add_log("Up: " + d))
-	aar.thumbs_down.connect(func(d): _add_log("Down: " + d))
-
-func _add_log(msg: String):
-	if log_label:
-		log_label.append_text(msg + "\n")
-	if aar and ("fires" in msg or "spotted" in msg or "Holding" in msg):
-		aar.add_decision(msg)
+func _make_charge():
+	charge = MeshInstance3D.new()
+	var sphere = SphereMesh.new()
+	sphere.radius = 0.6
+	charge.mesh = sphere
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.8, 0.2, 0.1)
+	charge.material_override = mat
+	charge.position = charge_pos
+	add_child(charge)
 
 func _process(delta):
-	if charge_timer > 0:
-		charge_timer -= delta
-		if charge_timer <= 0:
-			_add_log("Cache charge detonated.")
-			mission_state.record_secondary("fuel", true)
-	decision.process(delta, self)
-	var alive = 0
+	if charge_time > 0:
+		charge_time -= delta
+		if charge_time <= 0 and charge:
+			var boom = MeshInstance3D.new()
+			var sm = SphereMesh.new()
+			sm.radius = 4.0
+			boom.mesh = sm
+			var bm = StandardMaterial3D.new()
+			bm.albedo_color = Color(1, 0.6, 0.1, 0.6)
+			bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			boom.material_override = bm
+			boom.position = charge_pos
+			add_child(boom)
+			charge.queue_free()
+			for u in units:
+				if u.team == "red" and u.global_position.distance_to(charge_pos) < 8:
+					u.take_damage(60)
 	for u in units:
-		if u.team == "blue" and u.is_alive():
-			alive += 1
-	if alive <= 1 and not mission_state.extracted:
-		mission_state.extracted = true
-		_add_log("Extract. " + mission_state.to_text())
+		if u.team != "blue" or u.hp <= 0: continue
+		var tgt = _nearest_red(u)
+		if tgt and u.global_position.distance_to(tgt.global_position) < 30:
+			if u.global_position.distance_to(tgt.global_position) > 12:
+				u.move_to(tgt.global_position)
+			elif u.can_shoot():
+				u.do_shoot()
+				tgt.take_damage(25)
+				tgt.detected = true
+		else:
+			if u.unit_name == "A1" or u.unit_name == "A2":
+				u.move_to(Vector3(25, 1, 28))
+			else:
+				u.move_to(Vector3(0, 1, 0))
 
-func add_log(msg: String):
-	_add_log(msg)
+func _nearest_red(from: Unit) -> Unit:
+	var best: Unit = null
+	var d = 999.0
+	for u in units:
+		if u.team == "red" and u.hp > 0:
+			var dist = from.global_position.distance_to(u.global_position)
+			if u.role == "gunner": dist *= 0.6
+			if dist < d:
+				d = dist
+				best = u
+	return best

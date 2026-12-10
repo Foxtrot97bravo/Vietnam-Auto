@@ -1,73 +1,58 @@
 extends CharacterBody3D
 class_name Unit
 
-signal died(unit: Unit)
-signal fired(at: Unit)
-
-@export var unit_name: String = "Operator"
+@export var unit_name: String = "Op"
 @export var team: String = "blue"
 @export var role: String = "assaulter"
 
 var hp: float = 100.0
-var max_hp: float = 100.0
-var detected: bool = false
-var target_position: Vector3 = Vector3.ZERO
-var state: String = "idle"
-var shoot_cooldown: float = 0.0
+var detected: bool = true
+var target_pos: Vector3
+var in_water: bool = false
+var shoot_cd: float = 0.0
 
-@onready var mesh: MeshInstance3D = get_node_or_null("MeshInstance3D")
+@onready var mesh = $MeshInstance3D
 
 func _ready():
-	target_position = global_position
-	_update_visual()
+	target_pos = global_position
+	_update_color()
 
 func _physics_process(delta):
-	if not is_alive():
-		return
-	shoot_cooldown = max(0.0, shoot_cooldown - delta)
-	if global_position.distance_to(target_position) > 1.2:
-		var dir = (target_position - global_position).normalized()
-		velocity = dir * 3.5
+	if hp <= 0: return
+	shoot_cd = max(0, shoot_cd - delta)
+	var speed = 2.2 if in_water else 4.5
+	if global_position.distance_to(target_pos) > 1.0:
+		velocity = (target_pos - global_position).normalized() * speed
 		move_and_slide()
 	else:
 		velocity = Vector3.ZERO
+	in_water = global_position.z > 20 and global_position.x > 10
+	_update_color()
 
-func _update_visual():
-	if mesh == null:
-		return
-	if team == "red" and not detected:
-		mesh.visible = false
-	else:
-		mesh.visible = true
+func _update_color():
+	if mesh == null: return
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.3, 0.6, 1.0) if team == "blue" else Color(1.0, 0.35, 0.3)
-	if hp < 50.0:
-		mat.albedo_color = mat.albedo_color.darkened(0.3)
+	if hp <= 0:
+		mat.albedo_color = Color(0.3, 0.3, 0.3)
+	elif team == "blue":
+		mat.albedo_color = Color(0.2, 0.5, 1.0) if not in_water else Color(0.1, 0.3, 0.8)
+	else:
+		mat.albedo_color = Color(1.0, 0.3, 0.25)
 	mesh.material_override = mat
+	mesh.visible = detected or team == "blue"
 
-func is_alive() -> bool:
-	return hp > 0.0
+func take_damage(amt: float):
+	hp -= amt
+	if team == "red": detected = true
+	if hp <= 0:
+		mesh.visible = true
+		_update_color()
 
-func take_damage(amount: float):
-	if not is_alive():
-		return
-	hp = max(0.0, hp - amount)
-	if team == "red":
-		detected = true
-	_update_visual()
-	if hp <= 0.0:
-		died.emit(self)
-		if mesh:
-			mesh.visible = false
-
-func set_move_target(pos: Vector3):
-	target_position = pos
-	state = "moving"
+func move_to(pos: Vector3):
+	target_pos = pos
 
 func can_shoot() -> bool:
-	return shoot_cooldown <= 0.0 and is_alive()
+	return shoot_cd <= 0 and hp > 0
 
-func shoot(at: Unit):
-	shoot_cooldown = 1.5
-	fired.emit(at)
-	state = "firing"
+func do_shoot():
+	shoot_cd = 1.3
