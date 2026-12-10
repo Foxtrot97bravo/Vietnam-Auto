@@ -1,143 +1,149 @@
 extends Node3D
 
 var units: Array[Unit] = []
-var camera: Camera3D
-var charge: MeshInstance3D
-var charge_time: float = 6.0
-var charge_pos: Vector3 = Vector3(12, 0.5, 8)
+var cam: Camera3D
+var charge_node: MeshInstance3D
+var charge_t: float = 5.5
+var boom_done: bool = false
 
 func _ready():
-	_make_world()
-	_make_camera()
-	_make_units()
-	_make_charge()
+	_world()
+	_cam()
+	_units()
+	_charge()
 
-func _make_world():
-	var light = DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-55, 35, 0)
-	light.light_energy = 1.8
-	add_child(light)
-	var ground = MeshInstance3D.new()
+func _world():
+	var sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-60, 45, 0)
+	sun.light_energy = 2.0
+	sun.shadow_enabled = true
+	add_child(sun)
+	var g = MeshInstance3D.new()
 	var pm = PlaneMesh.new()
-	pm.size = Vector2(160, 160)
-	ground.mesh = pm
+	pm.size = Vector2(180, 180)
+	g.mesh = pm
 	var gm = StandardMaterial3D.new()
-	gm.albedo_color = Color(0.3, 0.4, 0.2)
-	ground.material_override = gm
-	add_child(ground)
-	var water = MeshInstance3D.new()
+	gm.albedo_color = Color(0.32, 0.42, 0.22)
+	g.material_override = gm
+	add_child(g)
+	var w = MeshInstance3D.new()
 	var wm = PlaneMesh.new()
-	wm.size = Vector2(60, 40)
-	water.mesh = wm
+	wm.size = Vector2(70, 45)
+	w.mesh = wm
 	var wmat = StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.15, 0.45, 0.75, 0.7)
+	wmat.albedo_color = Color(0.18, 0.5, 0.8, 0.65)
 	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.material_override = wmat
-	water.position = Vector3(30, 0.2, 35)
-	add_child(water)
-	var house = MeshInstance3D.new()
-	var box = BoxMesh.new()
-	box.size = Vector3(8, 5, 9)
-	house.mesh = box
+	w.material_override = wmat
+	w.position = Vector3(32, 0.15, 38)
+	add_child(w)
+	var h = MeshInstance3D.new()
+	var bx = BoxMesh.new()
+	bx.size = Vector3(9, 5.5, 10)
+	h.mesh = bx
 	var hm = StandardMaterial3D.new()
-	hm.albedo_color = Color(0.6, 0.45, 0.3)
-	house.material_override = hm
-	house.position = Vector3(18, 2.5, -15)
-	add_child(house)
+	hm.albedo_color = Color(0.65, 0.48, 0.32)
+	h.material_override = hm
+	h.position = Vector3(20, 2.7, -18)
+	add_child(h)
 
-func _make_camera():
-	camera = Camera3D.new()
-	camera.position = Vector3(0, 45, 40)
-	camera.rotation_degrees = Vector3(-38, 0, 0)
-	camera.current = true
-	add_child(camera)
+func _cam():
+	cam = Camera3D.new()
+	cam.position = Vector3(8, 50, 45)
+	cam.rotation_degrees = Vector3(-35, 0, 0)
+	cam.current = true
+	add_child(cam)
 
-func _make_units():
-	_unit("TL", Vector3(-20, 1.5, -5), "blue", "TL")
-	_unit("ATL", Vector3(-16, 1.5, 0), "blue", "ATL")
-	_unit("Med", Vector3(-22, 1.5, 2), "blue", "medic")
-	_unit("A1", Vector3(-14, 1.5, -8), "blue", "assaulter")
-	_unit("A2", Vector3(-18, 1.5, -10), "blue", "assaulter")
-	_unit("R1", Vector3(8, 1.5, -6), "red", "soldier")
-	_unit("Gun", Vector3(5, 1.5, -2), "red", "gunner")
-	_unit("R2", Vector3(12, 1.5, 1), "red", "soldier")
+func _units():
+	_u("TL", Vector3(-25, 1.6, -8), "blue", "TL")
+	_u("ATL", Vector3(-20, 1.6, -2), "blue", "ATL")
+	_u("Med", Vector3(-28, 1.6, 0), "blue", "medic")
+	_u("A1", Vector3(-18, 1.6, -12), "blue", "assaulter")
+	_u("A2", Vector3(-22, 1.6, -15), "blue", "assaulter")
+	_u("R1", Vector3(6, 1.6, -8), "red", "soldier")
+	_u("Gun", Vector3(2, 1.6, -3), "red", "gunner")
+	_u("R2", Vector3(10, 1.6, 0), "red", "soldier")
 
-func _unit(n: String, p: Vector3, t: String, r: String):
-	var b = CharacterBody3D.new()
-	b.set_script(load("res://scripts/Unit.gd"))
-	b.unit_name = n
-	b.team = t
-	b.role = r
-	b.position = p
-	var m = MeshInstance3D.new()
-	m.name = "MeshInstance3D"
-	var c = CapsuleMesh.new()
-	c.radius = 0.9
-	c.height = 2.8
-	m.mesh = c
-	b.add_child(m)
-	var cs = CollisionShape3D.new()
-	var s = CapsuleShape3D.new()
-	s.radius = 0.9
-	s.height = 2.8
-	cs.shape = s
-	b.add_child(cs)
-	add_child(b)
-	units.append(b)
+func _u(n, p, t, r):
+	var body = CharacterBody3D.new()
+	body.set_script(load("res://scripts/Unit.gd"))
+	body.unit_name = n
+	body.team = t
+	body.role = r
+	body.position = p
+	var mi = MeshInstance3D.new()
+	mi.name = "Mesh"
+	var cap = CapsuleMesh.new()
+	cap.radius = 1.0
+	cap.height = 3.0
+	mi.mesh = cap
+	body.add_child(mi)
+	var col = CollisionShape3D.new()
+	var sh = CapsuleShape3D.new()
+	sh.radius = 1.0
+	sh.height = 3.0
+	col.shape = sh
+	body.add_child(col)
+	add_child(body)
+	units.append(body)
 
-func _make_charge():
-	charge = MeshInstance3D.new()
-	var sphere = SphereMesh.new()
-	sphere.radius = 0.6
-	charge.mesh = sphere
+func _charge():
+	charge_node = MeshInstance3D.new()
+	var s = SphereMesh.new()
+	s.radius = 0.7
+	charge_node.mesh = s
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.8, 0.2, 0.1)
-	charge.material_override = mat
-	charge.position = charge_pos
-	add_child(charge)
+	mat.albedo_color = Color(0.9, 0.15, 0.1)
+	charge_node.material_override = mat
+	charge_node.position = Vector3(14, 0.8, 6)
+	add_child(charge_node)
 
 func _process(delta):
-	if charge_time > 0:
-		charge_time -= delta
-		if charge_time <= 0 and charge:
-			var boom = MeshInstance3D.new()
-			var sm = SphereMesh.new()
-			sm.radius = 4.0
-			boom.mesh = sm
-			var bm = StandardMaterial3D.new()
-			bm.albedo_color = Color(1, 0.6, 0.1, 0.6)
-			bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			boom.material_override = bm
-			boom.position = charge_pos
-			add_child(boom)
-			charge.queue_free()
+	if charge_t > 0:
+		charge_t -= delta
+		if charge_t <= 0 and not boom_done:
+			boom_done = true
+			var exp = MeshInstance3D.new()
+			var es = SphereMesh.new()
+			es.radius = 6
+			exp.mesh = es
+			var em = StandardMaterial3D.new()
+			em.albedo_color = Color(1, 0.7, 0.2, 0.5)
+			em.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			exp.material_override = em
+			exp.position = charge_node.position
+			add_child(exp)
+			charge_node.queue_free()
 			for u in units:
-				if u.team == "red" and u.global_position.distance_to(charge_pos) < 8:
-					u.take_damage(60)
-	for u in units:
-		if u.team != "blue" or u.hp <= 0: continue
-		var tgt = _nearest_red(u)
-		if tgt and u.global_position.distance_to(tgt.global_position) < 30:
-			if u.global_position.distance_to(tgt.global_position) > 12:
-				u.move_to(tgt.global_position)
-			elif u.can_shoot():
-				u.do_shoot()
-				tgt.take_damage(25)
-				tgt.detected = true
+				if u.team == "red" and u.global_position.distance_to(exp.position) < 10:
+					u.hurt(70)
+			for u in units:
+				if u.team == "red" and u.hp > 0:
+					u.go(u.global_position + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)))
+	var blues = units.filter(func(x): return x.team == "blue" and x.hp > 0)
+	var reds = units.filter(func(x): return x.team == "red" and x.hp > 0)
+	for b in blues:
+		var nearest = null
+		var nd = 999.0
+		for r in reds:
+			var d = b.global_position.distance_to(r.global_position)
+			if r.role == "gunner": d *= 0.5
+			if d < nd:
+				nd = d
+				nearest = r
+		if nearest:
+			if nd > 14:
+				b.go(nearest.global_position)
+			elif b.ready_shoot():
+				b.shoot()
+				nearest.hurt(22)
+				nearest.detected = true
 		else:
-			if u.unit_name == "A1" or u.unit_name == "A2":
-				u.move_to(Vector3(25, 1, 28))
+			if b.unit_name == "A1":
+				b.go(Vector3(15, 1, 10))
+			elif b.unit_name == "A2":
+				b.go(Vector3(25, 1, 30))
 			else:
-				u.move_to(Vector3(0, 1, 0))
-
-func _nearest_red(from: Unit) -> Unit:
-	var best: Unit = null
-	var d = 999.0
-	for u in units:
-		if u.team == "red" and u.hp > 0:
-			var dist = from.global_position.distance_to(u.global_position)
-			if u.role == "gunner": dist *= 0.6
-			if dist < d:
-				d = dist
-				best = u
-	return best
+				b.go(Vector3(0, 1, 0))
+	for r in reds:
+		if r.state == "idle" and randf() < 0.008:
+			r.go(r.global_position + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)))
