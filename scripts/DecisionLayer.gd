@@ -5,63 +5,59 @@ signal log_message(text: String)
 
 var allies: Array[Unit] = []
 var enemies: Array[Unit] = []
-var tilts = {"prefer_quiet": true, "prioritize_gunners": true, "short_break": true}
+var mull_timer: float = 0.0
+var is_mulling: bool = false
 
 func setup(a: Array[Unit], e: Array[Unit]):
 	allies = a
 	enemies = e
-	for u in allies + enemies:
-		u.fired.connect(_on_fired)
-		u.died.connect(_on_died)
 
-func process_tick(delta: float):
-	_detections()
-	_combat()
-	_movement_decisions()
+func process(delta: float, main: Node):
+	if is_mulling:
+		mull_timer -= delta
+		if mull_timer <= 0:
+			_resolve_mull(main)
+		return
+	_check_for_mull(main)
+	_basic_engage(main)
 
-func _detections():
-	for enemy in enemies:
-		if not enemy.is_alive(): continue
-		var was = enemy.detected
-		for ally in allies:
-			if ally.is_alive() and ally.global_position.distance_to(enemy.global_position) < 200:
-				enemy.detected = true
-				if not was:
-					log_message.emit("%s detected %s" % [ally.unit_name, enemy.unit_name])
-				break
+func _check_for_mull(main: Node):
+	var contacts = 0
+	for e in enemies:
+		if e.detected and e.is_alive():
+			contacts += 1
+	if contacts >= 2 and not is_mulling and randf() < 0.25:
+		is_mulling = true
+		mull_timer = 2.8
+		log_message.emit("TL: Multiple contacts. Holding to assess.")
+		main.add_log("Team loose security")
 
-func _combat():
-	for ally in allies:
-		if not ally.is_alive() or not ally.can_shoot(): continue
-		var target = _best_target(ally)
-		if target and ally.global_position.distance_to(target.global_position) < 220:
-			ally.shoot(target)
-			target.take_damage(28)
-			log_message.emit("%s fired on %s" % [ally.unit_name, target.unit_name])
+func _resolve_mull(main: Node):
+	is_mulling = false
+	log_message.emit("TL: Gunner first. Advance.")
+	main.add_log("Mull ended")
 
-func _movement_decisions():
+func _basic_engage(main: Node):
 	for ally in allies:
 		if not ally.is_alive(): continue
 		var target = _best_target(ally)
-		if target and ally.global_position.distance_to(target.global_position) > 140:
-			ally.set_move_target(target.global_position)
-		elif tilts.short_break and ally.state == "firing" and target:
-			var away = (ally.global_position - target.global_position).normalized() * 50
-			ally.set_move_target(ally.global_position + away)
+		if target:
+			var dist = ally.global_position.distance_to(target.global_position)
+			if dist < 26 and ally.can_shoot():
+				ally.shoot(target)
+				target.take_damage(28)
+				log_message.emit("%s fires on %s" % [ally.unit_name, target.unit_name])
+			elif dist > 8:
+				ally.set_move_target(target.global_position)
 
 func _best_target(from: Unit) -> Unit:
 	var best: Unit = null
-	var best_score = -999
+	var sc = 9999.0
 	for e in enemies:
-		if not e.is_alive() or not e.detected: continue
-		var score = 80 - from.global_position.distance_to(e.global_position) * 0.15
-		if tilts.prioritize_gunners and e.role == "gunner":
-			score += 50
-		if score > best_score:
-			best_score = score
-			best = e
+		if e.is_alive() and e.detected:
+			var d = from.global_position.distance_to(e.global_position)
+			if e.role == "gunner": d *= 0.5
+			if d < sc:
+				sc = d
+				best = e
 	return best
-
-func _on_fired(_at): pass
-func _on_died(unit: Unit):
-	log_message.emit("%s is down" % unit.unit_name)
