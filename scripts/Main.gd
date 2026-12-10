@@ -1,58 +1,129 @@
-extends Node2D
+extends Node3D
 
-var units: Array[Unit] = []
-var decision: DecisionLayer
+var units: Array = []
 var log_label: RichTextLabel
+var camera: Camera3D
 
 func _ready():
-	decision = DecisionLayer.new()
-	add_child(decision)
-	decision.log_message.connect(_on_log)
-	_build_map()
-	_spawn_units()
-	decision.setup(units.filter(func(u): return u.team == "blue"), units.filter(func(u): return u.team == "red"))
-	_build_ui()
-	_on_log("Slice active: detection, movement, prioritized fire, short breaks.")
+	_setup_environment()
+	_setup_camera()
+	_setup_units()
+	_setup_ui()
+	_add_log("Full 3D slice loaded. Fight running.")
 
-func _build_map():
-	var ground = ColorRect.new()
-	ground.size = Vector2(2600, 1600)
-	ground.color = Color(0.1, 0.2, 0.08)
-	ground.position = Vector2(-700, -400)
+func _setup_environment():
+	var ground = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
+	plane.size = Vector2(80, 80)
+	ground.mesh = plane
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.15, 0.25, 0.1)
+	ground.material_override = mat
 	add_child(ground)
-	var water = ColorRect.new()
-	water.size = Vector2(900, 300)
-	water.color = Color(0.08, 0.32, 0.5, 0.8)
-	water.position = Vector2(80, 450)
+	var water = MeshInstance3D.new()
+	var water_mesh = PlaneMesh.new()
+	water_mesh.size = Vector2(30, 20)
+	water.mesh = water_mesh
+	var wmat = StandardMaterial3D.new()
+	wmat.albedo_color = Color(0.1, 0.4, 0.6, 0.7)
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water.material_override = wmat
+	water.position = Vector3(10, 0.1, 15)
 	add_child(water)
-	var building = ColorRect.new()
-	building.size = Vector2(100, 70)
-	building.color = Color(0.35, 0.28, 0.18)
-	building.position = Vector2(420, 120)
+	var building = MeshInstance3D.new()
+	var box = BoxMesh.new()
+	box.size = Vector3(4, 3, 5)
+	building.mesh = box
+	var bmat = StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.4, 0.3, 0.2)
+	building.material_override = bmat
+	building.position = Vector3(8, 1.5, -5)
 	add_child(building)
 
-func _spawn_units():
-	for data in [["TL", Vector2(60,200), "blue", "TL"], ["ATL", Vector2(100,250), "blue", "ATL"], ["Medic", Vector2(40,270), "blue", "medic"], ["A1", Vector2(140,180), "blue", "assaulter"], ["A2", Vector2(160,230), "blue", "assaulter"], ["Rifle", Vector2(500,140), "red", "soldier"], ["Gunner", Vector2(460,190), "red", "gunner"], ["Rifle2", Vector2(540,220), "red", "soldier"]]:
-		var u = Unit.new()
-		u.unit_name = data[0]
-		u.team = data[2]
-		u.role = data[3]
-		u.position = data[1]
-		add_child(u)
-		units.append(u)
+func _setup_camera():
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 25, 20)
+	camera.rotation_degrees = Vector3(-50, 0, 0)
+	add_child(camera)
 
-func _build_ui():
+func _setup_units():
+	_create_unit("TL", Vector3(-8, 1, 0), "blue", "TL")
+	_create_unit("ATL", Vector3(-6, 1, 2), "blue", "ATL")
+	_create_unit("Medic", Vector3(-10, 1, 1), "blue", "medic")
+	_create_unit("A1", Vector3(-5, 1, -2), "blue", "assaulter")
+	_create_unit("A2", Vector3(-7, 1, -1), "blue", "assaulter")
+	_create_unit("Rifle", Vector3(12, 1, -2), "red", "soldier")
+	_create_unit("Gunner", Vector3(10, 1, 0), "red", "gunner")
+	_create_unit("Rifle2", Vector3(14, 1, 2), "red", "soldier")
+
+func _create_unit(n: String, pos: Vector3, team: String, role: String):
+	var body = CharacterBody3D.new()
+	body.set_script(load("res://scripts/Unit.gd"))
+	body.unit_name = n
+	body.team = team
+	body.role = role
+	body.position = pos
+	var mesh_inst = MeshInstance3D.new()
+	var cap = CapsuleMesh.new()
+	cap.radius = 0.4
+	cap.height = 1.8
+	mesh_inst.mesh = cap
+	mesh_inst.name = "MeshInstance3D"
+	body.add_child(mesh_inst)
+	var col = CollisionShape3D.new()
+	var shape = CapsuleShape3D.new()
+	shape.radius = 0.4
+	shape.height = 1.8
+	col.shape = shape
+	body.add_child(col)
+	add_child(body)
+	units.append(body)
+
+func _setup_ui():
 	var canvas = CanvasLayer.new()
 	add_child(canvas)
 	log_label = RichTextLabel.new()
-	log_label.position = Vector2(15, 510)
-	log_label.size = Vector2(560, 190)
+	log_label.position = Vector2(20, 500)
+	log_label.size = Vector2(600, 200)
 	log_label.bbcode_enabled = true
 	log_label.scroll_following = true
 	canvas.add_child(log_label)
 
-func _on_log(msg: String):
-	log_label.append_text(msg + "\n")
+func _add_log(msg: String):
+	if log_label:
+		log_label.append_text(msg + "\n")
 
 func _process(delta):
-	decision.process_tick(delta)
+	_run_ai(delta)
+
+func _run_ai(delta):
+	for unit in units:
+		if not unit.is_alive(): continue
+		if unit.team == "red":
+			for ally in units:
+				if ally.team == "blue" and ally.is_alive() and ally.global_position.distance_to(unit.global_position) < 15:
+					if not unit.detected:
+						unit.detected = true
+						unit._update_visual()
+						_add_log("%s spotted %s" % [ally.unit_name, unit.unit_name])
+		if unit.team == "blue" and unit.can_shoot():
+			var target = _find_target(unit)
+			if target:
+				if unit.global_position.distance_to(target.global_position) < 20:
+					unit.shoot(target)
+					target.take_damage(25)
+					_add_log("%s fired on %s" % [unit.unit_name, target.unit_name])
+				else:
+					unit.set_move_target(target.global_position)
+
+func _find_target(from):
+	var best = null
+	var best_d = 999.0
+	for u in units:
+		if u.team == "red" and u.is_alive() and u.detected:
+			var d = from.global_position.distance_to(u.global_position)
+			if u.role == "gunner": d *= 0.5
+			if d < best_d:
+				best_d = d
+				best = u
+	return best
